@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f0eafa">
+<title>计算器</title>
+<style>
+:root{--bg:#fffcff;--panel:#f7effb;--card:#fff;--text:#302638;--muted:#8b8191;--accent:#927bb8;--border:#e8e0eb;--key:#f5edf8}
+[data-theme="green"]{--bg:#fbfdf9;--panel:#edf4e8;--card:#fff;--text:#2d3829;--muted:#7e8978;--accent:#86a477;--border:#e0e8da;--key:#f0f5ec}
+[data-theme="blue"]{--bg:#fbfdff;--panel:#eaf2f8;--card:#fff;--text:#293b4b;--muted:#7d8d9b;--accent:#6899bd;--border:#dfe8ef;--key:#eef4f9}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.expression,.result,input,select{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;transition:background .2s,color .2s}
+.app{max-width:700px;margin:auto;padding:12px 14px 16px;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.topbar{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+h1{font-size:24px;font-weight:650;letter-spacing:-.5px;margin:0}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+button,select,input{font:inherit;color:inherit}
+button,button *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;outline:none}
+button::selection,button *::selection{background:transparent}
+button{border:0;cursor:pointer;transition:background .15s,transform .08s}
+button:active{transform:scale(.97)}
+.theme-btn{background:var(--panel);color:var(--accent);border-radius:999px;padding:11px 12px;font-size:13px;white-space:nowrap}
+.tabs{display:flex;gap:4px;background:var(--panel);padding:4px;border-radius:14px;flex:1;min-width:0}
+.tabs button{flex:1;background:transparent;border-radius:11px;padding:8px;color:var(--muted);font-size:14px;font-weight:600}
+.tabs button.active{background:var(--card);color:var(--text)}
+.view{display:none}.view.active{display:block}
+#calc.active{display:flex;flex-direction:column;flex:1;min-height:0}
+.display{background:var(--panel);border-radius:20px;padding:12px 16px;margin-bottom:10px;text-align:right;min-height:110px;display:flex;flex-direction:column;justify-content:space-between}
+.expression{font-size:34px;font-weight:600;letter-spacing:-1px;color:var(--text);min-height:42px;line-height:42px;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.expression::-webkit-scrollbar{display:none}
+.result{font-size:15px;color:var(--muted);min-height:24px;overflow-wrap:anywhere}
+.keypad{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,minmax(40px,.8fr)) repeat(5,minmax(54px,1fr));gap:8px;flex:1}
+.key{background:var(--key);border-radius:15px;min-height:54px;font-size:20px;font-weight:500}
+.key.op{color:var(--accent)}
+.key.equal{background:var(--accent);color:white}
+.key.sm{min-height:40px;font-size:17px}
+.section-head{display:flex;align-items:baseline;justify-content:space-between;margin:0 2px 14px}
+.section-head h2{font-size:18px;margin:0;font-weight:650}
+.section-head span{font-size:12px;color:var(--muted)}
+.categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.category{min-height:112px;background:var(--panel);border-radius:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.category .ico{color:var(--accent);display:block;line-height:0}
+.category .ico svg{width:27px;height:27px;display:block}
+.category strong{font-size:16px;font-weight:550}
+.back{background:transparent;color:var(--accent);padding:0 0 15px;font-weight:600}
+.converter{background:var(--panel);border-radius:20px;padding:18px}
+.converter h2{margin:0 0 17px;font-size:20px;font-weight:650}
+.field{margin:12px 0}
+.field label{display:block;color:var(--muted);font-size:12px;margin:0 0 7px}
+.field input,.field select{width:100%;border:1px solid var(--border);border-radius:12px;background:var(--card);padding:13px;font-size:16px;outline-color:var(--accent)}
+.swap{display:block;margin:0 auto;background:var(--card);color:var(--accent);border-radius:50%;width:38px;height:38px;font-size:20px}
+.output{background:var(--card);border-radius:13px;padding:15px;margin-top:14px}
+.output small{color:var(--muted)}
+.output strong{display:block;font-size:24px;font-weight:600;margin-top:5px;overflow-wrap:anywhere}
+.hint{font-size:12px;color:var(--muted);line-height:1.6;margin:12px 2px 0}
+@media(min-width:620px){.categories{grid-template-columns:repeat(3,minmax(0,1fr))}.category{min-height:130px}.app{padding-top:32px}}
+
+/* ===== PC 适配 ===== */
+.key.press{transform:scale(.95);background:var(--panel)}
+.key.equal.press{background:var(--accent);filter:brightness(1.12)}
+.kbhint{display:none}
+@media(hover:hover) and (pointer:fine){
+ .key:hover{background:var(--panel)}
+ .key.equal:hover{background:var(--accent);filter:brightness(1.08)}
+ .tabs button:not(.active):hover{background:rgba(255,255,255,.55)}
+ .theme-btn:hover,.swap:hover{filter:brightness(.95)}
+ .category:hover{background:var(--key);box-shadow:inset 0 0 0 1.5px var(--accent)}
+ .back:hover{text-decoration:underline}
+ .field input:hover,.field select:hover{border-color:var(--accent)}
+ .field select{cursor:pointer}
+}
+@media(min-width:900px){
+ .app{max-width:980px;padding:28px 32px 32px}
+ .topbar{justify-content:space-between;margin-bottom:18px}
+ .tabs{flex:none;width:300px}
+ #calc.active{align-items:center}
+ #calc .display,#calc .keypad{width:100%;max-width:480px}
+ .display{min-height:130px;padding:16px 20px}
+ .expression{font-size:42px;min-height:52px;line-height:52px}
+ .result{font-size:17px}
+ .keypad{flex:none;gap:10px;grid-template-rows:repeat(2,clamp(40px,5.6vh,48px)) repeat(5,clamp(48px,8vh,66px))}
+ .key,.key.sm{min-height:0}
+ .key{font-size:22px}
+ .kbhint{display:block;text-align:center;max-width:480px;margin:14px auto 0}
+ .categories{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+ .category{min-height:140px}
+ #convertPage{max-width:900px;margin:0 auto}
+ .converter{display:grid;grid-template-columns:1.1fr 1fr 44px 1fr;gap:0 14px;align-items:end;padding:22px 24px}
+ .converter h2,.converter .output{grid-column:1/-1}
+ .converter .swap{margin:0 0 12px;align-self:end}
+}
+</style>
+</head>
+<body data-theme="purple">
+<div class="app">
+<div class="topbar">
+<nav class="tabs">
+  <button class="active" data-tab="calc">计算器</button>
+  <button data-tab="convert">单位换算</button>
+</nav>
+<button class="theme-btn" id="themeBtn" title="切换主题">◉ 莫奈紫</button>
+</div>
+
+<section class="view active" id="calc">
+  <div class="display"><div class="expression" id="expr"></div><div class="result" id="screen">0</div></div>
+  <div class="keypad" id="keys">
+    <button class="key op sm" data-v="(">(</button><button class="key op sm" data-v=")">)</button><button class="key op sm" data-v="π">π</button><button class="key op sm" data-v="e">e</button>
+    <button class="key op sm" data-v="√">√</button><button class="key op sm" data-v="^">xʸ</button><button class="key op sm" data-v="²">x²</button><button class="key op sm" data-v="⁻¹">1/x</button>
+    <button class="key op" data-v="AC">AC</button><button class="key op" data-v="%">%</button><button class="key op" data-v="±">±</button><button class="key op" data-v="÷">÷</button>
+    <button class="key" data-v="7">7</button><button class="key" data-v="8">8</button><button class="key" data-v="9">9</button><button class="key op" data-v="×">×</button>
+    <button class="key" data-v="4">4</button><button class="key" data-v="5">5</button><button class="key" data-v="6">6</button><button class="key op" data-v="−">−</button>
+    <button class="key" data-v="1">1</button><button class="key" data-v="2">2</button><button class="key" data-v="3">3</button><button class="key op" data-v="+">+</button>
+    <button class="key" data-v="0">0</button><button class="key" data-v="00">00</button><button class="key" data-v=".">.</button><button class="key equal" data-v="=">=</button>
+  </div>
+  <p class="hint kbhint">键盘：数字与 + - * / ^ ( ) % 直接输入，Enter 计算，Backspace 退格，Esc 清空，S 开方，P = π，E = e，Ctrl+C 复制结果</p>
+</section>
+
+<section class="view" id="convert">
+  <div id="categoryPage">
+    <div class="section-head"><h2>单位换算</h2><span>选择换算类别</span></div>
+    <div class="categories" id="categories"></div>
+  </div>
+  <div id="convertPage" hidden>
+    <button class="back" id="backBtn">← 返回全部类别</button>
+    <div class="converter">
+      <h2 id="convertTitle">长度换算</h2>
+      <div class="field"><label for="fromValue">输入数值</label><input id="fromValue" type="number" inputmode="decimal" value="1" step="any"></div>
+      <div class="field"><label for="fromUnit">从</label><select id="fromUnit"></select></div>
+      <button class="swap" id="swapBtn" aria-label="交换单位">⇅</button>
+      <div class="field"><label for="toUnit">转换为</label><select id="toUnit"></select></div>
+      <div class="output"><small>换算结果</small><strong id="converted">1000 米</strong></div>
+    </div>
+    <p class="hint">结果会随输入和单位选择即时更新。换算采用常见标准定义，地区性单位请留意具体标准。</p>
+  </div>
+</section>
+</div>
+<script>
+const themes=[["purple","莫奈紫"],["green","抹茶绿"],["blue","海洋蓝"]];
+let themeIndex=0;
+const themeBtn=document.getElementById("themeBtn");
+themeBtn.addEventListener("click",()=>{themeIndex=(themeIndex+1)%themes.length;document.body.dataset.theme=themes[themeIndex][0];themeBtn.textContent="◉ "+themes[themeIndex][1];});
+
+document.querySelectorAll(".tabs button").forEach(btn=>btn.addEventListener("click",()=>{
+ document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b===btn));
+ document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id===btn.dataset.tab));
+}));
+
+// 计算器：像手机计算器一样——上方大字显示完整算式，下方小字实时显示结果；不使用 eval，自带解析器：括号 > 乘方/平方 > 乘除 > 加减。
+const BIN=["+","−","×","÷","^"],POST=["²","⁻¹"],SPACED=["+","−","×","÷"];
+const isNum=t=>/^-?\d/.test(t);
+const isOpen=t=>t==="("||t==="√(";
+const isValue=t=>isNum(t)||t==="π"||t==="e"||t===")"||POST.includes(t);
+let tokens=[],cur="",done=false,errored=false,doneExpr="";
+const screen=document.getElementById("screen"),expr=document.getElementById("expr");
+const last=()=>tokens[tokens.length-1];
+function format(n){if(!Number.isFinite(n))return "错误";return String(Number.parseFloat(n.toPrecision(12)));}
+const dispNum=s=>s.replace("-","−");
+function listText(list){
+ return list.map((t,i)=>{
+  if(SPACED.includes(t))return " "+t+" ";
+  if(isNum(t)&&t.startsWith("-")){const p=list[i-1];return (p&&BIN.includes(p))?"(−"+t.slice(1)+")":"−"+t.slice(1);}
+  return t;
+ }).join("").trim();
+}
+function evaluate(list){
+ let i=0;const peek=()=>list[i];
+ function exprP(){let v=term();while(peek()==="+"||peek()==="−"){const o=list[i++];const r=term();v=o==="+"?v+r:v-r;}return v;}
+ function term(){let v=power();while(peek()==="×"||peek()==="÷"){const o=list[i++];const r=power();v=o==="×"?v*r:(r===0?NaN:v/r);}return v;}
+ function power(){const b=post();if(peek()==="^"){i++;return Math.pow(b,power());}return b;}
+ function post(){let v=primary();while(POST.includes(peek())){const o=list[i++];v=o==="²"?v*v:(v===0?NaN:1/v);}return v;}
+ function primary(){
+  const t=list[i++];
+  if(t==="π")return Math.PI;
+  if(t==="e")return Math.E;
+  if(t==="("||t==="√("){const v=exprP();if(list[i++]!==")")return NaN;return t==="("?v:(v<0?NaN:Math.sqrt(v));}
+  if(t!==undefined&&isNum(t))return Number(t);
+  return NaN;
+ }
+ const r=exprP();return i===list.length?r:NaN;
+}
+function cleanList(){
+ const list=tokens.slice();
+ if(cur!=="")list.push(cur);
+ while(list.length&&(BIN.includes(list[list.length-1])||isOpen(list[list.length-1])))list.pop();
+ let depth=0;list.forEach(t=>{if(isOpen(t))depth++;else if(t===")")depth--;});
+ while(depth-->0)list.push(")");
+ return list;
+}
+function render(){
+ let top,main;
+ if(done){top=dispNum(cur);main="";}
+ else{
+  const list=cleanList();
+  top=listText(tokens.concat(cur!==""?[cur]:[]));
+  if(list.length===0)main="";
+  else if(list.length===1&&isNum(list[0]))main=dispNum(list[0]);
+  else{const r=evaluate(list);main=Number.isFinite(r)?dispNum(format(r)):"";}
+ }
+ expr.textContent=top;
+ screen.textContent=main;
+ expr.scrollLeft=expr.scrollWidth;
+}
+function startFresh(){tokens=[];cur="";done=false;errored=false;doneExpr="";}
+function commit(){if(cur!==""){tokens.push(String(Number(cur)));cur="";}}
+function continueFromResult(){tokens=[cur];cur="";done=false;doneExpr="";}
+function inputDigit(d){
+ if(done)startFresh();
+ if(cur===""&&last()!==undefined&&isValue(last()))tokens.push("×");
+ if(d==="."){if(cur===""||cur==="-")cur=cur+"0";if(!cur.includes("."))cur+=".";}
+ else if(cur==="0")cur=d;
+ else if(cur==="-0")cur="-"+d;
+ else if(cur.replace(/[-.]/g,"").length<15)cur+=d;
+ render();
+}
+function chooseOp(op){
+ if(errored)return;
+ if(done)continueFromResult();else commit();
+ const l=last();
+ if(l===undefined)tokens.push("0");
+ else if(isOpen(l))return;
+ else if(BIN.includes(l))tokens.pop();
+ tokens.push(op);
+ render();
+}
+function openParen(tok){
+ if(done)startFresh();
+ commit();
+ if(last()!==undefined&&isValue(last()))tokens.push("×");
+ tokens.push(tok);
+ render();
+}
+function closeParen(){
+ if(done||errored)return;
+ let depth=0;tokens.forEach(t=>{if(isOpen(t))depth++;else if(t===")")depth--;});
+ if(depth<=0)return;
+ commit();
+ const l=last();
+ if(l===undefined||isOpen(l)||BIN.includes(l))return;
+ tokens.push(")");
+ render();
+}
+function insertConst(c){
+ if(done)startFresh();
+ commit();
+ if(last()!==undefined&&isValue(last()))tokens.push("×");
+ tokens.push(c);
+ render();
+}
+function postfix(p){
+ if(errored)return;
+ if(done)continueFromResult();else commit();
+ const l=last();
+ if(l===undefined||!isValue(l))return;
+ tokens.push(p);
+ render();
+}
+function calculate(){
+ if(errored||done)return;
+ const list=cleanList();
+ if(list.length<2)return;
+ const norm=list.map(t=>isNum(t)?String(Number(t)):t);
+ doneExpr=listText(norm);
+ const r=evaluate(norm);
+ tokens=[];done=true;
+ if(Number.isFinite(r))cur=format(r);else{cur="错误";errored=true;}
+ render();
+}
+function backspace(){
+ if(done)return;
+ if(cur!==""){cur=cur.slice(0,-1);if(cur==="-")cur="";}
+ else if(tokens.length){tokens.pop();const l=last();if(l!==undefined&&isNum(l))cur=tokens.pop();}
+ render();
+}
+function press(v){
+ if(v==="00"){inputDigit("0");inputDigit("0");return;}
+ if(/^\d$/.test(v)||v==="."){inputDigit(v);return;}
+ if(v==="AC"){startFresh();render();return;}
+ if(v==="⌫"){backspace();return;}
+ if(v==="±"){
+  if(errored)return;
+  if(done){const n=format(-Number(cur));startFresh();cur=n;}
+  else if(cur===""){const l=last();if(l!==undefined&&isValue(l))return;cur="-0";}
+  else cur=cur.startsWith("-")?cur.slice(1):"-"+cur;
+  render();return;
+ }
+ if(v==="%"){
+  if(errored)return;
+  if(done){const n=format(Number(cur)/100);startFresh();cur=n;}
+  else if(cur!=="")cur=format(Number(cur)/100);
+  render();return;
+ }
+ if(v==="=")return calculate();
+ if(v==="("||v==="√")return openParen(v==="√"?"√(":"(");
+ if(v===")")return closeParen();
+ if(v==="π"||v==="e")return insertConst(v);
+ if(POST.includes(v))return postfix(v);
+ if(BIN.includes(v))chooseOp(v);
+}
+// 只有显示区和输入框允许长按选字，其余位置不出现选中/菜单效果
+const selOK=t=>{const n=t&&t.nodeType===3?t.parentElement:t;return !!(n&&n.closest&&n.closest(".display,input,select"));};
+document.addEventListener("contextmenu",e=>{if(!selOK(e.target))e.preventDefault();});
+document.addEventListener("selectstart",e=>{if(!selOK(e.target))e.preventDefault();});
+// 在显示区左右滑动 = 退格
+(function(){const d=document.querySelector(".display");let x0=0,y0=0,t0=0;
+ d.addEventListener("touchstart",e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now();},{passive:true});
+ d.addEventListener("touchend",e=>{const t=e.changedTouches[0];if(Date.now()-t0>350||String(window.getSelection()).length)return;if(Math.abs(t.clientX-x0)>35&&Math.abs(t.clientY-y0)<30)backspace();},{passive:true});
+})();
+document.getElementById("keys").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(b)press(b.dataset.v);});
+const KEYMAP={"+":"+","-":"−","*":"×","x":"×","X":"×","/":"÷","^":"^","(":"(",")":")","%":"%","Enter":"=","=":"=","Backspace":"⌫","Escape":"AC","Delete":"AC",",":".","。":".","p":"π","P":"π","e":"e","E":"e","s":"√","S":"√","n":"±","N":"±"};
+function flashKey(v){const b=document.querySelector('#keys button[data-v="'+v+'"]');if(!b)return;b.classList.add("press");setTimeout(()=>b.classList.remove("press"),110);}
+const calcActive=()=>document.getElementById("calc").classList.contains("active");
+// PC：Ctrl+C 且没有选中文字时，复制当前结果
+function copyResult(){
+ const txt=(done?cur:(screen.textContent||expr.textContent)).replace(/−/g,"-");
+ if(!txt||txt==="错误")return;
+ try{navigator.clipboard.writeText(txt);}catch(e){}
+}
+document.addEventListener("keydown",e=>{
+ if(!calcActive())return;
+ if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==="c"){if(!String(window.getSelection()).length)copyResult();return;}
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ const t=e.target;
+ if(t&&/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName))return;
+ if(e.key==="Enter"&&t&&t.closest&&t.closest("button:not(.key)"))return; // 焦点在标签页/主题按钮上时，Enter 保持原本的“点击”
+ let v=null;
+ if(/^\d$/.test(e.key)||e.key===".")v=e.key;else if(KEYMAP[e.key])v=KEYMAP[e.key];
+ if(v===null)return;
+ e.preventDefault();
+ press(v);flashKey(v);
+});
+// 鼠标点击按键时不抢焦点，避免之后按 Enter/空格 再次触发同一个按钮
+document.getElementById("keys").addEventListener("mousedown",e=>e.preventDefault());
+// 单位换算页：Esc 返回类别列表
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape"&&document.getElementById("convert").classList.contains("active")&&!document.getElementById("convertPage").hidden){e.preventDefault();document.getElementById("backBtn").click();}
+});
+
+// 图标：统一内联 SVG（24×24 线性风格，描边取主题色 currentColor）
+function icon(body){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';}
+
+// 单位表：线性单位统一换算为对应基础单位；温度单独处理。
+const data={
+"长度":{icon:"<path d='M12 2.5v19'/><path d='m8 17.5 4 4 4-4'/><path d='m8 6.5 4-4 4 4'/>",base:"米",units:{"毫米":.001,"厘米":.01,"米":1,"千米":1000,"市分":1/300,"市寸":1/30,"市尺":1/3,"市丈":10/3,"市里":500,"英寸":.0254,"英尺":.3048,"码":.9144,"英里":1609.344}},
+"面积":{icon:"<rect x='3.6' y='3.6' width='16.8' height='16.8' rx='2.6'/>",base:"平方米",units:{"平方毫米":.000001,"平方厘米":.0001,"平方米":1,"平方千米":1000000,"公顷":10000,"市亩":666.6666667,"亩":666.6666667,"平方英尺":.09290304,"英亩":4046.8564224}},
+"体积":{icon:"<path d='M12 21.6a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.6c-.5 2.6-2 5-4 6.6-2 1.6-3 3.5-3 5.5a7 7 0 0 0 7 7z'/>",base:"升",units:{"毫升":.001,"升":1,"立方厘米":.001,"立方米":1000,"立方英尺":28.3168466,"美制加仑":3.785411784,"美制液盎司":.0295735296}},
+"质量":{icon:"<path d='m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z'/><path d='m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z'/><path d='M7 21h10'/><path d='M12 3v18'/><path d='M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2'/>",base:"千克",units:{"毫克":.000001,"克":.001,"千克":1,"吨":1000,"市斤":.5,"市两":.05,"斤":.5,"两":.05,"磅":.45359237,"盎司":.0283495231}},
+"温度":{icon:"<path d='M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z'/>",special:true,units:{"摄氏度":"C","华氏度":"F","开尔文":"K"}},
+"时间":{icon:"<circle cx='12' cy='12' r='8.6'/><path d='M12 7.4V12l3.5 2.2'/>",base:"秒",units:{"毫秒":.001,"秒":1,"分钟":60,"小时":3600,"天":86400,"周":604800,"年（365天）":31536000}},
+"速度":{icon:"<path d='m12 14.4 4-4'/><path d='M3.34 19a10 10 0 1 1 17.32 0'/>",base:"米/秒",units:{"米/秒":1,"千米/小时":1/3.6,"英里/小时":.44704,"节":.5144444444,"英尺/秒":.3048}},
+"压强":{icon:"<path d='M12 3.5v11.2'/><path d='m7.6 10.4 4.4 4.4 4.4-4.4'/><path d='M4 20.5h16'/>",base:"帕斯卡",units:{"帕斯卡":1,"千帕":1000,"兆帕":1000000,"巴":100000,"标准大气压":101325,"毫米汞柱":133.3223684,"磅/平方英寸":6894.757293}},
+"能量":{icon:"<path d='M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z'/>",base:"焦耳",units:{"焦耳":1,"千焦":1000,"卡路里（小卡）":4.184,"千卡（大卡）":4184,"瓦时":3600,"千瓦时":3600000,"电子伏特":1.602176634e-19}}
+};
+const categories=document.getElementById("categories"),categoryPage=document.getElementById("categoryPage"),convertPage=document.getElementById("convertPage");
+let activeCategory="长度";
+Object.entries(data).forEach(([name,item])=>{
+ const btn=document.createElement("button");btn.className="category";
+ btn.innerHTML='<span class="ico">'+icon(item.icon)+'</span><strong>'+name+'</strong>';
+ btn.addEventListener("click",()=>openCategory(name));categories.appendChild(btn);
+});
+const fromValue=document.getElementById("fromValue"),fromUnit=document.getElementById("fromUnit"),toUnit=document.getElementById("toUnit");
+function fillSelect(select,units){select.innerHTML="";Object.keys(units).forEach(unit=>{const opt=document.createElement("option");opt.value=unit;opt.textContent=unit;select.appendChild(opt);});}
+function openCategory(name){
+ activeCategory=name;const item=data[name];document.getElementById("convertTitle").textContent=name+"换算";
+ fillSelect(fromUnit,item.units);fillSelect(toUnit,item.units);
+ const keys=Object.keys(item.units);fromUnit.value=keys[0];toUnit.value=keys[Math.min(1,keys.length-1)];
+ categoryPage.hidden=true;convertPage.hidden=false;updateConversion();
+ if(matchMedia("(pointer:fine)").matches){fromValue.focus();fromValue.select();}
+}
+document.getElementById("backBtn").addEventListener("click",()=>{convertPage.hidden=true;categoryPage.hidden=false;});
+function convertTemperature(v,from,to){
+ let c=from==="摄氏度"?v:from==="华氏度"?(v-32)*5/9:v-273.15;
+ return to==="摄氏度"?c:to==="华氏度"?c*9/5+32:c+273.15;
+}
+function updateConversion(){
+ const item=data[activeCategory],v=Number(fromValue.value),from=fromUnit.value,to=toUnit.value;
+ const out=document.getElementById("converted");
+ if(fromValue.value.trim()===""||!Number.isFinite(v)){out.textContent="请输入有效数值";return;}
+ let result;
+ if(item.special)result=convertTemperature(v,from,to);
+ else result=v*item.units[from]/item.units[to];
+ const clean=Number.isFinite(result)?Number.parseFloat(result.toPrecision(12)).toLocaleString("zh-CN",{maximumSignificantDigits:12}):"超出可表示范围";
+ out.textContent=clean+" "+to;
+}
+[fromValue,fromUnit,toUnit].forEach(el=>el.addEventListener("input",updateConversion));
+document.getElementById("swapBtn").addEventListener("click",()=>{const a=fromUnit.value;fromUnit.value=toUnit.value;toUnit.value=a;updateConversion();});
+render();
+</script>
+</body>
+</html>
